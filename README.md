@@ -22,7 +22,7 @@ See my research notes in the [TERMINALS.md](./TERMINALS.md) file.
 
 ```toml
 [dependencies]
-clearscreen = "5.0.0"
+clearscreen = "5.0.1"
 ```
 
 ```rust
