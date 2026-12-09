@@ -1,4 +1,14 @@
 
+## v5.0.1 (2026-12-09)
+
+- **Deps:** Update dependencies ([#61](https://github.com/watchexec/clearscreen/pull/61)) - ([d47a5fc](https://github.com/watchexec/clearscreen/commit/d47a5fcc56bbb3b81b430c523d94caf268d7b62a))
+- **Deps:** Raise MSRV to 1.85 and lock windows-sys 0.101 ([#62](https://github.com/watchexec/clearscreen/pull/62)) - ([048e59d](https://github.com/watchexec/clearscreen/commit/048e59d957cc0fce4d4a21dc7b489fecf64004e1))
+
+### Unix
+
+- **Bugfix:** Keep the receiver enabled in cooked mode ([#58](https://github.com/watchexec/clearscreen/pull/58)) - ([d12a33d](https://github.com/watchexec/clearscreen/commit/d12a33da71de6e1142dc16af0bf5fbe97cac7825))
+
+
 ## v5.0.0 (2026-10-02)
 
 - **Bugfix:** Keep echo on in the cooked and well-done modes (#50) - ([0e5d12a](https://github.com/watchexec/clearscreen/commit/0e5d12ae7167a738ef8015be14faef0af793f2e9))
