@@ -1,0 +1,94 @@
+# On every push to main, release-plz opens or updates a release PR that bumps the
+# version and changelog. Merging that PR (by hand: nothing here enables
+# auto-merge) lets the release job tag and publish the new version.
+#
+# Publishing uses crates.io trusted publishing: register watchexec/clearscreen
+# with this workflow file as a trusted publisher on crates.io.
+#
+# RELEASE_PLZ_TOKEN, when set, is a token that can push and open PRs; using it
+# instead of GITHUB_TOKEN lets the release PR trigger the test workflow.
+name: Release-plz
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Publish merged release
+    if: github.repository_owner == 'watchexec'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push tags and create releases
+      pull-requests: read # find the release PR
+      id-token: write # crates.io trusted publishing
+    # No concurrency group: a newer queued run would cancel a pending one and could skip a release.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Configure toolchain
+        run: |
+          rustup toolchain install --profile minimal --no-self-update stable
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Publish and tag
+        uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+        with:
+          command: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN || secrets.GITHUB_TOKEN }}
+
+  release-pr:
+    name: Prepare release PR
+    if: github.repository_owner == 'watchexec'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: release-plz-pr-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_PLZ_TOKEN || secrets.GITHUB_TOKEN }}
+      - name: Configure toolchain
+        run: |
+          rustup toolchain install --profile minimal --no-self-update stable
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Create or update release PR
+        id: release-plz
+        uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+        with:
+          command: release-pr
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN || secrets.GITHUB_TOKEN }}
+      - name: Update version in README and citation
+        if: steps.release-plz.outputs.pr != '' && steps.release-plz.outputs.pr != '{}'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN || secrets.GITHUB_TOKEN }}
+          RELEASE_PR: ${{ steps.release-plz.outputs.pr }}
+        run: |
+          pr_number=$(jq -r '.number' <<< "$RELEASE_PR")
+          version=$(jq -r '.releases[0].version' <<< "$RELEASE_PR")
+          gh pr checkout "$pr_number"
+
+          sed -i -E "s/^clearscreen = \"[0-9.]+\"/clearscreen = \"$version\"/" README.md
+          sed -i -E "s/^version: .*/version: \"$version\"/" CITATION.cff
+          sed -i -E "s/^date-released: .*/date-released: $(date -u +%F)/" CITATION.cff
+
+          git add README.md CITATION.cff
+          if ! git diff --cached --quiet; then
+            git config user.name github-actions[bot]
+            git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+            git commit -m "release: update version in README and citation"
+            git push
+          fi
