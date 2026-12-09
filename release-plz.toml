@@ -1,0 +1,13 @@
+# Release-plz opens (and keeps updating) a release PR on every push to main.
+# Merging that PR is the only manual step: the release job then tags and
+# publishes whatever version the PR set. Nothing merges the PR automatically.
+
+[workspace]
+changelog_config = "cliff.toml"
+changelog_update = true
+git_release_enable = true
+git_tag_enable = true
+git_tag_name = "v{{ version }}"
+pr_labels = ["release"]
+pr_name = "release: {% if version %}v{{ version }}{% endif %}"
+semver_check = true
