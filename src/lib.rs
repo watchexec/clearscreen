@@ -241,6 +241,7 @@ pub enum ClearScreen {
 	/// - Input IGNPAR set: ignore framing and parity errors.
 	/// - Input IXON set: enable XON/XOFF flow control on output.
 	/// - Output OPOST set: enable output processing.
+	/// - Control CREAD set: enable the receiver, without which no input arrives at all.
 	/// - Control CSIZE and the baud rate: left as they were found (see below).
 	/// - Local ICANON set: enable canonical mode (see below).
 	/// - Local ISIG set: when Ctrl-C, Ctrl-Q, etc are received, send the appropriate signal.
@@ -760,6 +761,7 @@ mod unix {
 		t.input_flags
 			.insert(InputFlags::BRKINT | InputFlags::ICRNL | InputFlags::IGNPAR | InputFlags::IXON);
 		t.output_flags.insert(OutputFlags::OPOST);
+		t.control_flags.insert(ControlFlags::CREAD);
 		t.local_flags.insert(usable_local_flags());
 	}
 
@@ -946,6 +948,23 @@ mod unix {
 				assert!(
 					after.control_flags.contains(ControlFlags::CS8),
 					"{name} left the terminal at fewer than 8 bits per character"
+				);
+			}
+		}
+
+		/// Without CREAD a serial line ignores all input. A pty forces it back on, which
+		/// some glibc builds then report as EINVAL, so this checks the mode itself rather
+		/// than what a pty reads back.
+		#[test]
+		fn the_receiver_is_enabled() {
+			for (name, mode) in each_mode() {
+				let pty = sane_pty();
+				let mut t = tcgetattr(&pty.slave).expect("tcgetattr");
+				reset_termios(&mut t);
+				mode(&mut t);
+				assert!(
+					t.control_flags.contains(ControlFlags::CREAD),
+					"{name} disabled the receiver"
 				);
 			}
 		}
